@@ -1,20 +1,13 @@
-// Uses dart:mirrors, which is VM-only.
-@TestOn('vm')
-library;
-
 import 'dart:async';
 import 'dart:convert';
-import 'dart:mirrors';
 import 'dart:typed_data';
 
 import 'package:dartssh2/dartssh2.dart';
+import 'package:dartssh2/src/message/msg_userauth.dart';
+import 'package:dartssh2/src/ssh_client.dart';
 import 'package:test/test.dart';
 
 void main() {
-  final clientLibrary = reflectClass(SSHClient).owner as LibraryMirror;
-  Symbol privateSymbol(String name) =>
-      MirrorSystem.getSymbol(name, clientLibrary);
-
   group('SSHClient timeouts', () {
     test('fails authentication future when handshake times out', () async {
       final socket = _FakeSSHSocket();
@@ -29,7 +22,8 @@ void main() {
         throwsA(isA<SSHHandshakeError>()),
       );
 
-      client.close();
+      expect(client.isClosed, isTrue);
+      await expectLater(client.done, throwsA(isA<SSHHandshakeError>()));
     });
 
     test('fails authentication future when auth times out', () async {
@@ -40,14 +34,34 @@ void main() {
         authTimeout: const Duration(milliseconds: 10),
       );
 
-      reflect(client).invoke(privateSymbol('_handleTransportReady'), const []);
+      clientTestHooks(client).handleTransportReady();
 
       await expectLater(
         client.authenticated,
         throwsA(isA<SSHAuthAbortError>()),
       );
 
-      client.close();
+      expect(client.isClosed, isTrue);
+      await expectLater(client.done, throwsA(isA<SSHAuthAbortError>()));
+    });
+
+    test('a success that arrives after the auth timeout opens nothing',
+        () async {
+      final client = SSHClient(
+        _FakeSSHSocket(),
+        username: 'demo',
+        authTimeout: const Duration(milliseconds: 10),
+      );
+      clientTestHooks(client).handleTransportReady();
+      await expectLater(
+        client.authenticated,
+        throwsA(isA<SSHAuthAbortError>()),
+      );
+
+      client.handlePacket(SSH_Message_Userauth_Success().encode());
+
+      expect(client.isClosed, isTrue);
+      await expectLater(client.ping(), throwsA(isA<SSHAuthAbortError>()));
     });
   });
 }

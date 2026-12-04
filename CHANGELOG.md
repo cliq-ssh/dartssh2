@@ -1,6 +1,14 @@
-## Unreleased
+## [4.3.0] - 2026-12-04
 
+- Fixed Codecov reporting a false coverage drop on pull requests while only the Windows job's partial report had arrived. [#268](https://github.com/vicajilau/dartssh2/pull/268)
+- Changed the default cipher order on the Dart VM to put ChaCha20-Poly1305 first, as OpenSSH does: in pure Dart it is about 25 times faster than AES-GCM, which led before. AES-GCM still leads on Windows, where it runs on the system's CNG provider, and in a browser. [#267](https://github.com/vicajilau/dartssh2/pull/267)
+- Added the post-quantum hybrid key exchange `mlkem768x25519-sha256` and made it the first choice, as OpenSSH has since 10.0. Servers without it fall back to `curve25519-sha256` as before. [#266](https://github.com/vicajilau/dartssh2/pull/266)
+- Accelerated SSH AES-128-GCM and AES-256-GCM packets on Windows using the system CNG provider. Other platforms continue to use PointyCastle. [#263](https://github.com/vicajilau/dartssh2/pull/263)
 - Added tests that pin down how the handshake and authentication timeouts end a connection: it is closed, `done` reports the timeout, and a success that arrives later does not reopen it. The behavior is unchanged. [#261](https://github.com/vicajilau/dartssh2/pull/261)
+- Fixed `SSHKeyPair.fromPem` throwing `RangeError` or `ArgumentError` instead of `SSHKeyDecodeError` for an encrypted RSA key whose `DEK-Info` IV has the wrong length. [#262](https://github.com/vicajilau/dartssh2/pull/262)
+- Changed `RsaKeyPair.decode` and `EcKeyPair.decode` to throw `SSHKeyDecodeError` instead of `FormatException` for a malformed `DEK-Info` header, and `SSHKeyPair.fromPem` to do the same for a truncated encrypted RSA key. [#264](https://github.com/vicajilau/dartssh2/pull/264)
+- Changed `SSHKeyPair.fromPem` and `SSHKeyPair.isEncryptedPem` to throw `SSHKeyDecodeError` for any malformed key, where some inputs threw `FormatException` or `SSHPacketError`. [#265](https://github.com/vicajilau/dartssh2/pull/265)
+- Fixed `SSHPem` losing headers: `encode` dropped them, and `decode` cut a value off at a second colon. `encode` now throws `ArgumentError` for a header that would not read back. [#265](https://github.com/vicajilau/dartssh2/pull/265)
 
 ## [4.2.0] - 2026-11-26
 
